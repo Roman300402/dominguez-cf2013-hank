@@ -94,7 +94,7 @@ $$
 $$
 
 $$
-\lambda_t = \beta g_t^{1-\gamma} V_{b,t+1} + \mu_{b,t} \qquad (4c)
+\lambda_t = \beta g_t^{1-\gamma} \mathbb{E}_t[V_{b,t+1} \mid e_t] + \mu_{b,t} \qquad (4c)
 $$
 
 $$
@@ -210,7 +210,7 @@ Comparamos los tres choques aislados (`perturbation`, $`T=200`$). La Tabla 4 res
   <sub><b>Figura 6:</b> Funciones de impulso-respuesta RANK frente a HANK ante un choque contractivo de tasa de interés mundial (<code>log_Rstar_dev</code>, +25 pbs, <i>ρ</i><sub><i>R</i></sub> = 0.789). <i>Fuente: Elaboración propia con base en simulaciones de Helix (<code>cf2013_rank.yaml</code> y <code>cf2013_hank.yaml</code>).</i></sub>
 </p>
 
-Como `Rest of the World` es idéntico, $`R_t`$ coincide al $`0.0000`$ pbs en los tres choques ($`-33.19`$, $`-5.87`$ y $`+25.36`$ pbs en $`t=1`$). Ante el alza de $`R^{\ast}`$ (`log_Rstar_dev`), el consumo cae **87% más fuerte en impacto** en HANK (−0.44% vs. −0.23%) al dispararse el ahorro precautorio (pico de $`B_t`$: +0.65% en $`t=9`$), pero se recupera más rápido **ya desde $`t \ge 2`$** (−0.38% HANK vs. −0.41% RANK; acumulado −1.43% vs. −2.94%) gracias a los mayores intereses sobre $`B_t`$ y a las utilidades ex post del intermediario en impacto ($`\Pi_{\text{int}}/Y_{ss} = +0.20`$ pp en $`t=1`$). Ante caídas de tasa (`log_a`, `log_g_dev`), los hogares HANK adelantan consumo (+0.43% vs. +0.32% en tendencia) desacumulando bonos (pico de $`B_t`$: −1.47% en `log_a`, vs. −0.86% en tendencia), lo que multiplica por 2.5–3× el acumulado a 20 trimestres de deuda externa y acelera la reversión del consumo. En paralelo, bajo CRRA separable el efecto riqueza laboral ($`\tau h^\nu = c^{-\gamma} w e`$) invierte el signo de impacto de $`H_1`$ y $`Y_1`$ frente al RANK con GHH. En contraste, **la inversión ($`I_t`$) apenas cambia** entre RANK y HANK (−1.04% vs. −1.19% en impacto ante $`R^{\ast}`$, y +0.58% vs. +0.56% ante tendencia): al fijar la economía pequeña y abierta la tasa doméstica vía no arbitraje internacional ($`q_t \approx 1/R_t`$), la ecuación de Euler del capital en el `Intermediary` aísla la acumulación de capital de la heterogeneidad de los hogares.
+Como `Rest of the World` es idéntico, $`R_t`$ coincide al $`0.0000`$ pbs en los tres choques ($`-33.19`$, $`-5.87`$ y $`+25.36`$ pbs en $`t=1`$). Ante el alza de $`R^{\ast}`$ (`log_Rstar_dev`), el consumo cae **87% más fuerte en impacto** en HANK (−0.44% vs. −0.23%) al dispararse el ahorro precautorio (pico de $`B_t`$: +0.65% en $`t=9`$), pero se recupera más rápido **ya desde $`t \ge 2`$** (−0.38% HANK vs. −0.41% RANK; acumulado −1.43% vs. −2.94%) gracias a los mayores intereses sobre $`B_t`$ y a las utilidades ex post del intermediario en impacto ($`\Pi_{\text{int}}/Y_{ss} = +0.20`$ pp en $`t=1`$). Ante caídas de tasa (`log_a`, `log_g_dev`), los hogares HANK adelantan consumo (+0.43% vs. +0.32% en tendencia) desacumulando bonos (pico de $`B_t`$: −1.47% en `log_a`, vs. −0.86% en tendencia), lo que multiplica por 2.5–3× el acumulado a 20 trimestres de deuda externa y acelera la reversión del consumo. En paralelo, bajo CRRA separable el efecto riqueza laboral ($`\tau h^\nu = c^{-\gamma} w e`$) invierte el signo de impacto de $`H_1`$ y $`Y_1`$ frente al RANK con GHH. A través de los precios e ingresos que el hogar toma como dados, el ajuste del salario real ($`w_t`$) y del ingreso laboral agregado ($`w_t H_t`$) interactúa con ese efecto riqueza CRRA para amortiguar o invertir $`H_1`$ y $`Y_1`$ frente al RANK con GHH ($`w_1`$ sube +1.01% vs. +0.31% en `log_a`, y cae −0.30% vs. 0.00% en `log_Rstar_dev`). Por su parte, las utilidades totales ($`\Pi_{\text{tot}} = \Pi + \Pi_{\text{int}}`$, que combinan el reembolso del capital de trabajo de la firma y el resultado ex post del intermediario) se distribuyen proporcionalmente a la productividad idiosincrática ($`\Pi_{\text{tot}} e_t`$), concentrando los dividendos en hogares de mayor ingreso y menor PMC, mientras que las transferencias fiscales son nulas en HANK (a diferencia de la transferencia fija $`T_{ss}`$ empleada en TANK). En contraste, **la inversión ($`I_t`$) apenas cambia** entre RANK y HANK (−1.19% RANK vs. −1.04% HANK en impacto ante $`R^{\ast}`$, y +0.56% vs. +0.58% ante tendencia): al fijar la economía pequeña y abierta la tasa doméstica vía no arbitraje internacional ($`q_t \approx 1/R_t`$), la ecuación de Euler del capital en el `Intermediary` aísla la acumulación de capital de la heterogeneidad de los hogares.
 
 ### Extensión opcional: el peldaño intermedio TANK (`cf2013_tank.yaml`)
 
@@ -237,7 +237,7 @@ Tres extensiones fortalecerían la relevancia empírica para México: (1) pasar 
 
 ## 6. Cómo reproducir
 
-- **Software:** Dynare (MATLAB/Octave) para la Parte 1(b) y **Helix (`helix-preview`, versión web vigente a diciembre de 2026)** para los tres archivos YAML.
+- **Software:** **Dynare 7.2** (MATLAB/Octave) para la Parte 1(b) y **Helix (`helix-preview`, aplicación web vigente a diciembre de 2026; sin hash de *commit* expuesto en la interfaz)** para los tres archivos YAML.
 - **Estructura limpia del repositorio** (sin carpetas de salida de Helix ni Dynare):
 
 ```text
