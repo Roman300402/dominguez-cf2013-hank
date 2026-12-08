@@ -1,0 +1,258 @@
+# ==============================================================================
+# Chang & Fernández (2013) — Encompassing Model (Two-Agent TANK Extension, v2)
+# "On the Sources of Aggregate Fluctuations in Emerging Economies" (IER, 2013)
+#
+# v2 fix:
+# - Replaced ψ * (exp(D - d_bar) - 1) with its exact first-order equivalent
+#   ψ * (D - d_bar) in Rest of the World (identical SS value = 0 and identical
+#   first derivative = ψ at D = d_bar, so 100% identical under perturbation).
+#   This prevents Helix's symbolic DAG reducer from inverting exp(D - d_bar)
+#   into unsupported `:slog(...)` (error HX-TR-EXPAND-EXPR) and makes the
+#   symbolic reduction + Jacobian compile in a few seconds.
+# ==============================================================================
+
+name: "Chang-Fernandez (2013) — TANK Extension (Mexico Stage B, matched MPC)"
+
+agents:
+
+  - agent_name: "Ricardian"
+    state_spec:
+      - state: "b_R(-1)"
+        description: "Per-capita domestic bond holdings of Ricardian savers (in Γ(-1) units)"
+        type: "endogenous"
+        envelope_var: "Vb_R"
+        envelope_condition: "Vb_R = λ_R * R_eff"
+    policies:
+      - description: "Ricardian consumption — marginal utility under separable CRRA"
+        policy: "c_R"
+        expression: "λ_R = c_R^(-γ)"
+      - description: "Ricardian domestic bond holdings — Euler equation with trend growth"
+        policy: "b_R"
+        expression: "β * g^(1 - γ) * Vb_R(+1) = λ_R"
+      - description: "Ricardian labor hours — intratemporal optimality (Frisch = 1.6)"
+        policy: "h_R"
+        expression: "λ_R * w = τ * (h_R^ν)"
+    constraints:
+      - description: "Ricardian budget-constraint multiplier"
+        multiplier: "λ_R"
+        expression: "c_R + b_R = R_eff * b_R(-1) + w * h_R + Π_tot - (χ / (1 - χ)) * T_ss"
+
+  - agent_name: "HandToMouth"
+    policies:
+      - description: "Hand-to-Mouth consumption — static budget constraint (zero assets)"
+        policy: "c_H"
+        expression: "c_H = w * h_H + Π_tot + T_ss"
+      - description: "Hand-to-Mouth labor hours — intratemporal optimality (Frisch = 1.6)"
+        policy: "h_H"
+        expression: "c_H^(-γ) * w = τ * (h_H^ν)"
+    definitions:
+      - description: "Aggregate consumption"
+        defined_var: "C"
+        expression: "C = (1 - χ) * c_R + χ * c_H"
+      - description: "Aggregate labor supply"
+        defined_var: "Ls"
+        expression: "Ls = (1 - χ) * h_R + χ * h_H"
+      - description: "Aggregate domestic bond holdings (held entirely by Ricardians)"
+        defined_var: "B"
+        expression: "B = (1 - χ) * b_R"
+
+  - agent_name: "Intermediary"
+    state_spec:
+      - state: "K(-1)"
+        description: "Physical capital stock (detrended by Γ(-1))"
+        type: "endogenous"
+        envelope_var: "Vk"
+        envelope_condition: "Vk = u + 1 - δ - ((φ/2) * ((K * g / K(-1)) - μ)^2 - φ * (K * g / K(-1)) * ((K * g / K(-1)) - μ))"
+    policies:
+      - description: "Capital stock — no-arbitrage Euler equation for physical capital (A-8)"
+        policy: "K"
+        expression: "1 + φ * ((K * g / K(-1)) - μ) = q * Vk(+1)"
+    definitions:
+      - description: "Gross investment — capital accumulation law of motion (A-2)"
+        defined_var: "I"
+        expression: "K * g = (1 - δ) * K(-1) + I - (φ/2) * K(-1) * ((K * g / K(-1)) - μ)^2"
+      - description: "Effective growth-adjusted realized gross return on domestic bonds"
+        defined_var: "R_eff"
+        expression: "R_eff = (1 / q(-1)) / g(-1)"
+      - description: "Intermediary ex-post excess return profits (0 in steady state)"
+        defined_var: "Π_int"
+        expression: "Π_int = (u + 1 - δ - (1 / q(-1))) * K(-1) - (φ/2) * K(-1) * ((K * g / K(-1)) - μ)^2"
+      - description: "Total rebated profits (working-capital rebate + intermediary excess return)"
+        defined_var: "Π_tot"
+        expression: "Π_tot = Π + Π_int"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Capital services demanded (A-4)"
+        policy: "Ktil"
+        expression: "u = a * (1 - α) * Ktil^(-α) * (g * Ld)^α"
+      - description: "Labor demand with working-capital constraint (A-3)"
+        policy: "Ld"
+        expression: "w * (1 + θ * (R(-1) - 1)) = a * α * Ktil^(1 - α) * g^α * Ld^(α - 1)"
+    definitions:
+      - description: "Aggregate output — Cobb-Douglas production function (A-1)"
+        defined_var: "Y"
+        expression: "Y = a * Ktil^(1 - α) * (g * Ld)^α"
+      - description: "Firm profits and rebated working-capital financing income"
+        defined_var: "Π"
+        expression: "Π = Y - w * Ld - u * Ktil"
+      - description: "Trade balance (A-10)"
+        defined_var: "TB"
+        expression: "TB = Y - C - I"
+      - description: "Transitory TFP level (A-14)"
+        defined_var: "a"
+        expression: "a = exp(log_a)"
+      - description: "Stochastic trend growth factor (A-15)"
+        defined_var: "g"
+        expression: "g = μ * exp(log_g_dev)"
+
+  - agent_name: "Rest of the World"
+    policies:
+      - description: "Foreign bond price — exact first-order debt-elastic closing (A-11)"
+        policy: "q"
+        expression: "1 / q = R + ψ * (D - d_bar)"
+      - description: "Endogenous sovereign spread (A-13)"
+        policy: "S"
+        expression: "log(S / S_ss) = -η * (log(a(+1) * g(+1)^α) - log(μ^α))"
+    definitions:
+      - description: "Gross domestic/country interest rate (A-12)"
+        defined_var: "R"
+        expression: "R = S * R_star"
+      - description: "Gross world interest rate level (A-16)"
+        defined_var: "R_star"
+        expression: "R_star = R_star_ss * exp(log_Rstar_dev)"
+
+markets:
+  - description: "Labor market clearing (real wage)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Capital rental market clearing (rental rate of capital)"
+    clearing_var: "u"
+    expression: "Ktil = K(-1)"
+  - description: "Asset market / intermediary balance-sheet clearing (foreign debt)"
+    clearing_var: "D"
+    expression: "B + q * D * g = K * g"
+
+calibration:
+  parameters:
+    - param: "γ"
+      description: "Coefficient of relative risk aversion"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply (ω - 1 = 0.625)"
+      value: 0.625
+    - param: "α"
+      description: "Labor share in production"
+      value: 0.6868
+    - param: "τ"
+      description: "Labor disutility weight (analytical SS matching RANK/HANK H_ss)"
+      value: 11.1569982633
+    - param: "δ"
+      description: "Quarterly capital depreciation rate"
+      value: 0.050
+    - param: "ψ"
+      description: "Debt-elasticity parameter for closing small open economy"
+      value: 0.001
+    - param: "R_star_ss"
+      description: "Steady-state gross world interest rate"
+      value: 1.0025
+    - param: "S_ss"
+      description: "Steady-state gross sovereign spread"
+      value: 1.0120
+    - param: "μ"
+      description: "Steady-state quarterly trend growth factor"
+      value: 1.0063
+    - param: "β"
+      description: "Ricardian discount factor (μ^γ / R_ss)"
+      value: 0.9981367628
+    - param: "χ"
+      description: "Share of Hand-to-Mouth households matching HANK average MPC (0.0663)"
+      value: 0.258588
+    - param: "T_ss"
+      description: "Fixed steady-state lump-sum transfer equating c_H = c_R = C_ss"
+      value: 0.0269566116
+    - param: "φ"
+      description: "Capital adjustment cost parameter (Stage B posterior mean)"
+      value: 14.7406
+    - param: "θ"
+      description: "Working-capital fraction (Stage B posterior mean)"
+      value: 0.8400
+    - param: "η"
+      description: "Sovereign spread elasticity to expected TFP (Stage B posterior mean)"
+      value: 0.7866
+    - param: "d_bar"
+      description: "Steady-state debt anchor (0.10 * Y_ss at Stage B posterior mean)"
+      value: 0.0688836228
+
+  steady_states:
+    initial:
+      fixed:
+        log_a: 0.0
+        log_g_dev: 0.0
+        log_Rstar_dev: 0.0
+      guesses:
+        b_R: "4.445631, (0.0, Inf)"
+        Vb_R: "4.031919, (0.0, Inf)"
+        c_R: "0.50004933, (0.0, Inf)"
+        h_R: "0.33306265, (0.0, Inf)"
+        λ_R: "3.999211, (0.0, Inf)"
+        c_H: "0.50004933, (0.0, Inf)"
+        h_H: "0.33306265, (0.0, Inf)"
+        C: "0.50004933, (0.0, Inf)"
+        Ls: "0.33306265, (0.0, Inf)"
+        B: "3.29604354, (0.0, Inf)"
+        K: "3.34330554, (0.0, Inf)"
+        Ktil: "3.34330554, (0.0, Inf)"
+        Ld: "0.33306265, (0.0, Inf)"
+        Y: "0.68883623, (0.0, Inf)"
+        I: "0.18822810, (0.0, Inf)"
+        w: "1.40330404, (0.0, Inf)"
+        u: "0.06453000, (0.0, Inf)"
+        q: "0.98567810, (0.0, Inf)"
+        R: "1.01453000, (0.0, Inf)"
+        S: "1.01200000, (0.0, Inf)"
+        Vk: "1.01453000, (0.0, Inf)"
+        D: "0.06888362, (-Inf, Inf)"
+        TB: "0.00055879, (-Inf, Inf)"
+        Π: "0.00570457, (-Inf, Inf)"
+        Π_int: "0.0, (-Inf, Inf)"
+        Π_tot: "0.00570457, (-Inf, Inf)"
+        R_eff: "1.00817848, (0.0, Inf)"
+
+exogenous_vars:
+  - variable: "log_a"
+    description: "Log transitory TFP shock (A-14; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.8850
+      σ_e: 0.0047
+  - variable: "log_g_dev"
+    description: "Log trend growth deviation log(g/μ) (A-15; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.7146
+      σ_e: 0.0015
+  - variable: "log_Rstar_dev"
+    description: "Log world interest rate deviation log(R*/R*_ss) (A-16; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.7885
+      σ_e: 0.0025
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 200
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8
+    - param: "dx"
+      description: "Step size for numerical derivatives"
+      value: 0.001

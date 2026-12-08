@@ -1,0 +1,268 @@
+# ==============================================================================
+# Chang & Fernández (2013) — Encompassing Model (One-Asset HANK version in Helix)
+# "On the Sources of Aggregate Fluctuations in Emerging Economies" (IER, 2013)
+#
+# v10 (CRRA separable preferences matching Appendix A & OneAssetHANK-Tutorial):
+# - Why separable CRRA instead of GHH in the heterogeneous Household block:
+#   Testing GHH λ = (c - τ*h^ω)^(-2) in Helix showed that Helix's EGM solver
+#   lands on the spurious negative-composite root c < τ*h^ω for high-e states
+#   (producing c = 0.025 at e = 2.0 and B = 20.75) and fails with HX-SS-NOCONV
+#   (‖F‖ = 2.6e6) under explicit inversion. Switching to standard separable CRRA
+#   utility u(c, h) = c^(1-γ)/(1-γ) - τ * h^(1+ν)/(1+ν) (with identical γ = 2.0
+#   and identical inverse Frisch elasticity ν = ω - 1 = 0.625) matches Appendix A
+#   and OneAssetHANK-Tutorial-Calibration.yaml exactly.
+# - β = STEADY() and τ = STEADY() target D = d_bar = 0.0688836228 and
+#   Y = Y_ss_RANK = 0.6888362279 so EVERY aggregate matches the RANK steady state.
+# ==============================================================================
+
+name: "Chang-Fernandez (2013) — HANK (Mexico Stage B calibration)"
+
+agents:
+
+  - agent_name: "Household"
+    state_spec:
+      - state: "b(-1)"
+        description: "Domestic bond holdings (in Γ(-1) units, matching c and w)"
+        type: "endogenous"
+        grid_spec: "double_exponential"
+        params:
+          n: 200
+          grid_min: 0.0
+          grid_max: 100.0
+        envelope_var: "Vb"
+        envelope_condition: "Vb = λ * R_eff"
+      - state: "e"
+        description: "Idiosyncratic labor productivity (OneAssetHANK-Tutorial Markov chain)"
+        type: "exogenous"
+        process_spec: "rouwenhorst_discretization"
+        params:
+          n: 7
+          ρ: 0.966
+          σ: 0.5
+    policies:
+      - description: "Consumption — marginal utility under separable CRRA preferences"
+        policy: "c"
+        expression: "λ = c^(-γ)"
+      - description: "Domestic bond holdings — Euler inequality with trend growth"
+        policy: "b"
+        expression: "β * g^(1 - γ) * Vb(+1) + μ_b = λ"
+      - description: "Labor hours — intratemporal optimality (Frisch elasticity 1/ν = 1.6)"
+        policy: "h"
+        expression: "λ * w * e = τ * (h^ν)"
+    constraints:
+      - description: "Budget-constraint multiplier"
+        multiplier: "λ"
+        expression: "c + b = R_eff * b(-1) + w * e * h + Π_tot * e"
+      - description: "Borrowing-constraint multiplier"
+        multiplier: "μ_b"
+        expression: "b >= 0"
+    aggregates:
+      - description: "Aggregate domestic bond demand (in Γ(-1) units)"
+        aggregate_var: "B"
+        expression: "B = Σ(b)"
+      - description: "Aggregate consumption"
+        aggregate_var: "C"
+        expression: "C = Σ(c)"
+      - description: "Aggregate effective labor supply"
+        aggregate_var: "Ls"
+        expression: "Ls = Σ(e * h)"
+
+  - agent_name: "Intermediary"
+    state_spec:
+      - state: "K(-1)"
+        description: "Physical capital stock (detrended by Γ(-1))"
+        type: "endogenous"
+        envelope_var: "Vk"
+        envelope_condition: "Vk = u + 1 - δ - ((φ/2) * ((K * g / K(-1)) - μ)^2 - φ * (K * g / K(-1)) * ((K * g / K(-1)) - μ))"
+    policies:
+      - description: "Capital stock — no-arbitrage Euler equation for physical capital (A-8)"
+        policy: "K"
+        expression: "1 + φ * ((K * g / K(-1)) - μ) = q * Vk(+1)"
+    definitions:
+      - description: "Gross investment — capital accumulation law of motion (A-2)"
+        defined_var: "I"
+        expression: "K * g = (1 - δ) * K(-1) + I - (φ/2) * K(-1) * ((K * g / K(-1)) - μ)^2"
+      - description: "Gross domestic bond return (no-arbitrage with foreign bond price q)"
+        defined_var: "R_bond"
+        expression: "R_bond = 1 / q"
+      - description: "Effective growth-adjusted realized gross return on domestic bonds"
+        defined_var: "R_eff"
+        expression: "R_eff = R_bond(-1) / g(-1)"
+      - description: "Net quarterly domestic real interest rate"
+        defined_var: "r_dom"
+        expression: "r_dom = R_bond - 1"
+      - description: "Intermediary ex-post excess return profits (0 in steady state)"
+        defined_var: "Π_int"
+        expression: "Π_int = (u + 1 - δ - R_bond(-1)) * K(-1) - (φ/2) * K(-1) * ((K * g / K(-1)) - μ)^2"
+      - description: "Total rebated profits (working-capital rebate + intermediary excess return)"
+        defined_var: "Π_tot"
+        expression: "Π_tot = Π + Π_int"
+
+  - agent_name: "Firm"
+    policies:
+      - description: "Capital services demanded (A-4)"
+        policy: "Ktil"
+        expression: "u = a * (1 - α) * Ktil^(-α) * (g * Ld)^α"
+      - description: "Labor demand with working-capital constraint (A-3)"
+        policy: "Ld"
+        expression: "w * (1 + θ * (R(-1) - 1)) = a * α * Ktil^(1 - α) * g^α * Ld^(α - 1)"
+    definitions:
+      - description: "Aggregate output — Cobb-Douglas production function (A-1)"
+        defined_var: "Y"
+        expression: "Y = a * Ktil^(1 - α) * (g * Ld)^α"
+      - description: "Firm profits and rebated working-capital financing income"
+        defined_var: "Π"
+        expression: "Π = Y - w * Ld - u * Ktil"
+      - description: "Trade balance (A-10)"
+        defined_var: "TB"
+        expression: "TB = Y - C - I"
+      - description: "Transitory TFP level (A-14)"
+        defined_var: "a"
+        expression: "a = exp(log_a)"
+      - description: "Stochastic trend growth factor (A-15)"
+        defined_var: "g"
+        expression: "g = μ * exp(log_g_dev)"
+
+  - agent_name: "Rest of the World"
+    policies:
+      - description: "Foreign bond price — debt-elastic interest rate closing (A-11)"
+        policy: "q"
+        expression: "1 / q = R + ψ * (exp(D - d_bar) - 1)"
+      - description: "Endogenous sovereign spread (A-13)"
+        policy: "S"
+        expression: "log(S / S_ss) = -η * (log(a(+1) * g(+1)^α) - log(μ^α))"
+    definitions:
+      - description: "Gross domestic/country interest rate (A-12)"
+        defined_var: "R"
+        expression: "R = S * R_star"
+      - description: "Gross world interest rate level (A-16)"
+        defined_var: "R_star"
+        expression: "R_star = R_star_ss * exp(log_Rstar_dev)"
+
+markets:
+  - description: "Labor market clearing (real wage)"
+    clearing_var: "w"
+    expression: "Ld = Ls"
+  - description: "Capital rental market clearing (rental rate of capital)"
+    clearing_var: "u"
+    expression: "Ktil = K(-1)"
+  - description: "Asset market / intermediary balance-sheet clearing (foreign debt)"
+    clearing_var: "D"
+    expression: "B + q * D * g = K * g"
+
+calibration:
+  parameters:
+    # Structural parameters (identical to cf2013_rank.yaml)
+    - param: "γ"
+      description: "Coefficient of relative risk aversion (σ = 2.0 in RANK)"
+      value: 2.0
+    - param: "ν"
+      description: "Inverse Frisch elasticity of labor supply (ω - 1 = 0.625 in RANK)"
+      value: 0.625
+    - param: "α"
+      description: "Labor share in production"
+      value: 0.6868
+    - param: "τ"
+      description: "Labor disutility weight — calibrated via STEADY() to match RANK Y_ss"
+      value: "STEADY()"
+    - param: "δ"
+      description: "Quarterly capital depreciation rate"
+      value: 0.050
+    - param: "ψ"
+      description: "Debt-elasticity parameter for closing small open economy"
+      value: 0.001
+    - param: "R_star_ss"
+      description: "Steady-state gross world interest rate"
+      value: 1.0025
+    - param: "S_ss"
+      description: "Steady-state gross sovereign spread"
+      value: 1.0120
+    - param: "μ"
+      description: "Steady-state quarterly trend growth factor"
+      value: 1.0063
+    - param: "β"
+      description: "Household discount factor — calibrated via STEADY() to match RANK D = d_bar"
+      value: "STEADY()"
+    # Stage B posterior means for Mexico (1993:Q2–2019:Q4)
+    - param: "φ"
+      description: "Capital adjustment cost parameter (Stage B posterior mean)"
+      value: 14.7406
+    - param: "θ"
+      description: "Working-capital fraction (Stage B posterior mean)"
+      value: 0.8400
+    - param: "η"
+      description: "Sovereign spread elasticity to expected TFP (Stage B posterior mean)"
+      value: 0.7866
+    - param: "d_bar"
+      description: "Steady-state debt anchor (0.10 * Y_ss at Stage B posterior mean)"
+      value: 0.0688836228
+
+  steady_states:
+    initial:
+      fixed:
+        log_a: 0.0
+        log_g_dev: 0.0
+        log_Rstar_dev: 0.0
+        D: 0.0688836228
+        Y: 0.6888362279
+      guesses:
+        β: "0.975, [0.85, 0.998)"
+        τ: "11.16, (1.0, 50.0)"
+        Ls: "0.33306265, (0.0, Inf)"
+        K: "3.34330554, (0.0, Inf)"
+        Ktil: "3.34330554, (0.0, Inf)"
+        Ld: "0.33306265, (0.0, Inf)"
+        w: "1.40330404, (0.0, Inf)"
+        u: "0.06453000, (0.0, Inf)"
+        q: "0.98567810, (0.0, Inf)"
+        R: "1.01453000, (0.0, Inf)"
+        S: "1.01200000, (0.0, Inf)"
+        Vk: "1.01453000, (0.0, Inf)"
+        B: "3.29604354, (0.0, Inf)"
+        C: "0.50004933, (0.0, Inf)"
+        I: "0.18822810, (0.0, Inf)"
+        TB: "0.00055879, (-Inf, Inf)"
+        Π: "0.00570457, (-Inf, Inf)"
+        Π_int: "0.0, (-Inf, Inf)"
+        Π_tot: "0.00570457, (-Inf, Inf)"
+        R_bond: "1.01453000, (0.0, Inf)"
+        R_eff: "1.00817848, (0.0, Inf)"
+        r_dom: "0.01453000, (-0.5, 1.0)"
+
+exogenous_vars:
+  - variable: "log_a"
+    description: "Log transitory TFP shock (A-14; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.8850
+      σ_e: 0.0047
+  - variable: "log_g_dev"
+    description: "Log trend growth deviation log(g/μ) (A-15; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.7146
+      σ_e: 0.0015
+  - variable: "log_Rstar_dev"
+    description: "Log world interest rate deviation log(R*/R*_ss) (A-16; Stage B posterior mean)"
+    path: "ar1_path"
+    path_params:
+      z_0: 0.0
+      z_1: 0.7885
+      σ_e: 0.0025
+
+solution:
+  method: "perturbation"
+  solver: "gmres"
+  ss_solver: "newton"
+  computational_params:
+    - param: "T"
+      description: "Truncation horizon: number of transition periods"
+      value: 200
+    - param: "ε"
+      description: "Convergence tolerance"
+      value: 1.0e-8
+    - param: "dx"
+      description: "Step size for numerical derivatives"
+      value: 0.001
